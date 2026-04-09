@@ -1,0 +1,233 @@
+@import "tailwindcss";
+
+:root {
+  --bg-primary: #0d1117;
+  --bg-secondary: #1a1a2e;
+  --bg-panel: #161b27;
+  --bg-hover: #1e2438;
+  --border-color: #2a3044;
+  --text-primary: #e6edf3;
+  --text-secondary: #8b949e;
+  --text-muted: #6e7681;
+  --accent-yellow: #ecad0a;
+  --accent-blue: #209dd7;
+  --accent-purple: #753991;
+  --color-up: #26a641;
+  --color-down: #da3633;
+  --color-flat: #8b949e;
+}
+
+@theme inline {
+  --color-background: var(--bg-primary);
+  --color-foreground: var(--text-primary);
+  --font-mono: "JetBrains Mono", "Fira Code", "Cascadia Code", ui-monospace, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: "JetBrains Mono", "Fira Code", ui-monospace, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Scrollbars */
+::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+::-webkit-scrollbar-track {
+  background: var(--bg-primary);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-color);
+  border-radius: 2px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
+
+/* Price flash animations */
+@keyframes flash-up {
+  0% { background-color: rgba(38, 166, 65, 0.35); }
+  100% { background-color: transparent; }
+}
+
+@keyframes flash-down {
+  0% { background-color: rgba(218, 54, 51, 0.35); }
+  100% { background-color: transparent; }
+}
+
+.flash-up {
+  animation: flash-up 500ms ease-out forwards;
+}
+
+.flash-down {
+  animation: flash-down 500ms ease-out forwards;
+}
+
+/* Panel styles */
+.panel {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-color);
+}
+
+.panel-header {
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border-color);
+  padding: 6px 10px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+/* Table styles */
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.data-table th {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  padding: 4px 8px;
+  text-align: right;
+  border-bottom: 1px solid var(--border-color);
+  white-space: nowrap;
+}
+
+.data-table th:first-child {
+  text-align: left;
+}
+
+.data-table td {
+  padding: 5px 8px;
+  text-align: right;
+  border-bottom: 1px solid rgba(42, 48, 68, 0.5);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.data-table td:first-child {
+  text-align: left;
+}
+
+.data-table tr:hover td {
+  background: var(--bg-hover);
+}
+
+/* Input styles */
+.terminal-input {
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 12px;
+  padding: 5px 8px;
+  outline: none;
+  transition: border-color 150ms;
+}
+
+.terminal-input:focus {
+  border-color: var(--accent-blue);
+}
+
+.terminal-input::placeholder {
+  color: var(--text-muted);
+}
+
+/* Button styles */
+.btn {
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  padding: 5px 12px;
+  border: none;
+  cursor: pointer;
+  transition: opacity 150ms, filter 150ms;
+  text-transform: uppercase;
+}
+
+.btn:hover {
+  filter: brightness(1.15);
+}
+
+.btn:active {
+  filter: brightness(0.9);
+}
+
+.btn-buy {
+  background: var(--accent-purple);
+  color: #fff;
+}
+
+.btn-sell {
+  background: var(--color-down);
+  color: #fff;
+}
+
+.btn-primary {
+  background: var(--accent-blue);
+  color: #fff;
+}
+
+.btn-submit {
+  background: var(--accent-purple);
+  color: #fff;
+}
+
+/* Color utilities */
+.text-up { color: var(--color-up); }
+.text-down { color: var(--color-down); }
+.text-flat { color: var(--color-flat); }
+.text-yellow { color: var(--accent-yellow); }
+.text-blue { color: var(--accent-blue); }
+.text-muted { color: var(--text-muted); }
+.text-secondary { color: var(--text-secondary); }
+
+/* Chat bubble */
+.chat-msg-user {
+  background: rgba(117, 57, 145, 0.25);
+  border-left: 2px solid var(--accent-purple);
+  padding: 8px 10px;
+  border-radius: 0 4px 4px 0;
+  margin-bottom: 8px;
+}
+
+.chat-msg-assistant {
+  background: rgba(32, 157, 215, 0.1);
+  border-left: 2px solid var(--accent-blue);
+  padding: 8px 10px;
+  border-radius: 0 4px 4px 0;
+  margin-bottom: 8px;
+}
+
+.chat-action-tag {
+  display: inline-block;
+  background: rgba(236, 173, 10, 0.15);
+  border: 1px solid rgba(236, 173, 10, 0.35);
+  color: var(--accent-yellow);
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 2px;
+  margin-top: 4px;
+  margin-right: 4px;
+}
