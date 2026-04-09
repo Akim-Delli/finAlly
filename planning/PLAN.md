@@ -101,7 +101,6 @@ finally/
 ├── db/                       # Volume mount target (SQLite file lives here at runtime)
 │   └── .gitkeep              # Directory exists in repo; finally.db is gitignored
 ├── Dockerfile                # Multi-stage build (Node → Python)
-├── docker-compose.yml        # Optional convenience wrapper
 ├── .env                      # Environment variables (gitignored, .env.example committed)
 └── .gitignore
 ```
@@ -153,7 +152,7 @@ Both the simulator and the Massive client implement the same abstract interface.
 - Updates at ~500ms intervals
 - Correlated moves across tickers (e.g., tech stocks move together)
 - Occasional random "events" — sudden 2-5% moves on a ticker for drama
-- Starts from realistic seed prices (e.g., AAPL ~$190, GOOGL ~$175, etc.)
+- Starts from realistic seed prices (e.g., AAPL ~$190, GOOGL ~$175, etc.); dynamically added tickers seed at a random price between $10 and $100
 - Runs as an in-process background task — no external dependencies
 
 ### Massive API (Optional)
@@ -175,7 +174,7 @@ Both the simulator and the Massive client implement the same abstract interface.
 
 - Endpoint: `GET /api/stream/prices`
 - Long-lived SSE connection; client uses native `EventSource` API
-- Server pushes price updates for all tickers known to the system at a regular cadence (~500ms) — in the single-user model this is equivalent to the user's watchlist
+- Server pushes price updates only when prices change (event-driven, not on a fixed timer) — SSE emits when the cache is updated, not on a heartbeat
 - Each SSE event contains ticker, price, previous price, timestamp, and change direction
 - Client handles reconnection automatically (EventSource has built-in retry)
 
@@ -183,9 +182,9 @@ Both the simulator and the Massive client implement the same abstract interface.
 
 ## 7. Database
 
-### SQLite with Lazy Initialization
+### SQLite Initialization on Startup
 
-The backend checks for the SQLite database on startup (or first request). If the file doesn't exist or tables are missing, it creates the schema and seeds default data. This means:
+The backend initializes the SQLite database at startup. If the file doesn't exist or tables are missing, it creates the schema and seeds default data. This means:
 
 - No separate migration step
 - No manual database setup
@@ -225,7 +224,7 @@ All tables include a `user_id` column defaulting to `"default"`. This is hardcod
 - `price` REAL
 - `executed_at` TEXT (ISO timestamp)
 
-**portfolio_snapshots** — Portfolio value over time (for P&L chart). Recorded every 30 seconds by a background task, and immediately after each trade execution.
+**portfolio_snapshots** — Portfolio value over time (for P&L chart). Recorded every 30 seconds (consolidated into the market data background task loop) and immediately after each trade execution.
 - `id` TEXT PRIMARY KEY (UUID)
 - `user_id` TEXT (default: `"default"`)
 - `total_value` REAL
@@ -290,7 +289,7 @@ There is an OPENROUTER_API_KEY in the .env file in the project root.
 When the user sends a chat message, the backend:
 
 1. Loads the user's current portfolio context (cash, positions with P&L, watchlist with live prices, total portfolio value)
-2. Loads recent conversation history from the `chat_messages` table
+2. Loads the last 20 messages of conversation history from the `chat_messages` table
 3. Constructs a prompt with a system message, portfolio context, conversation history, and the user's new message
 4. Calls the LLM via LiteLLM → OpenRouter, requesting structured output, using the cerebras-inference skill
 5. Parses the complete structured JSON response
@@ -323,8 +322,7 @@ The LLM is instructed to respond with JSON matching this schema:
 Trades specified by the LLM execute automatically — no confirmation dialog. This is a deliberate design choice:
 - It's a simulated environment with fake money, so the stakes are zero
 - It creates an impressive, fluid demo experience
-- It demonstrates agentic AI capabilities — the core theme of the course
-
+- It demonstrates agentic AI capabilities  
 If a trade fails validation (e.g., insufficient cash), the error is included in the chat response so the LLM can inform the user.
 
 ### System Prompt Guidance
@@ -352,7 +350,7 @@ When `LLM_MOCK=true`, the backend returns deterministic mock responses instead o
 
 The frontend is a single-page application with a dense, terminal-inspired layout. The specific component architecture and layout system is up to the Frontend Engineer, but the UI should include these elements:
 
-- **Watchlist panel** — grid/table of watched tickers with: ticker symbol, current price (flashing green/red on change), daily change %, and a sparkline mini-chart (accumulated from SSE since page load)
+- **Watchlist panel** — grid/table of watched tickers with: ticker symbol, current price (flashing green/red on change), change % from seed price, and a sparkline mini-chart (accumulated from SSE since page load)
 - **Main chart area** — larger chart for the currently selected ticker, with at minimum price over time. Clicking a ticker in the watchlist selects it here.
 - **Portfolio heatmap** — treemap visualization where each rectangle is a position, sized by portfolio weight, colored by P&L (green = profit, red = loss)
 - **P&L chart** — line chart showing total portfolio value over time, using data from `portfolio_snapshots`
@@ -376,7 +374,7 @@ The frontend is a single-page application with a dense, terminal-inspired layout
 ### Multi-Stage Dockerfile
 
 ```
-Stage 1: Node 20 slim
+Stage 1: Node (latest LTS) slim
   - Copy frontend/
   - npm install && npm run build (produces static export)
 
@@ -413,8 +411,6 @@ The `db/` directory in the project root maps to `/app/db` in the container. The 
 - Stops and removes the running container
 - Does NOT remove the volume (data persists)
 
-**`scripts/start_windows.ps1`** / **`scripts/stop_windows.ps1`**: PowerShell equivalents for Windows.
-
 All scripts should be idempotent — safe to run multiple times.
 
 ### Optional Cloud Deployment
@@ -435,7 +431,6 @@ The container is designed to deploy to AWS App Runner, Render, or any container 
 
 **Frontend (React Testing Library or similar)**:
 - Component rendering with mock data
-- Price flash animation triggers correctly on price changes
 - Watchlist CRUD operations
 - Portfolio display calculations
 - Chat message rendering and loading state
@@ -454,3 +449,21 @@ The container is designed to deploy to AWS App Runner, Render, or any container 
 - Portfolio visualization: heatmap renders with correct colors, P&L chart has data points
 - AI chat (mocked): send a message, receive a response, trade execution appears inline
 - SSE resilience: disconnect and verify reconnection
+
+---
+
+## 13. Design Decisions Log
+
+Decisions made during plan review that differ from first-draft assumptions:
+
+| Area | Decision |
+|------|-----------|
+| SSE emission | Event-driven (emit on price change), not on a fixed timer |
+| Dynamic ticker seed price | Random value between $10 and $100 |
+| DB initialization | At startup, not lazily on first request |
+| Chat history window | Last 20 messages loaded as LLM context |
+| Change % display | Calculated from seed price, not a trading-day concept |
+| Node version in Dockerfile | Latest LTS (not pinned to Node 20) |
+| Root docker-compose.yml | Removed — use start/stop scripts only |
+| Animation unit test | Removed from frontend unit tests — covered by E2E |
+| Background tasks | Portfolio snapshot recording consolidated into market data loop |

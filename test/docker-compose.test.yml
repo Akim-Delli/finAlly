@@ -1,0 +1,36 @@
+version: "3.8"
+
+services:
+  app:
+    image: finally
+    environment:
+      - LLM_MOCK=true
+      - OPENROUTER_API_KEY=mock-key-for-testing
+    ports:
+      - "8000:8000"
+    volumes:
+      - finally-test-data:/app/db
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  playwright:
+    image: mcr.microsoft.com/playwright:v1.52.0-noble
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      - APP_URL=http://app:8000
+    volumes:
+      - ./:/tests
+      - ./test-results:/tests/test-results
+    working_dir: /tests
+    command: >
+      bash -c "npm install && npx playwright test --reporter=list"
+
+volumes:
+  finally-test-data:
+    driver: local
